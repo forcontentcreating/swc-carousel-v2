@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SWC Carousel Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a0a;--sf:#141414;--sf2:#1c1c1c;--bd:#262626;--tx:#e0e0e0;--tx2:#888;--ac:#c8a55a}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.app{display:grid;grid-template-columns:400px 1fr;min-height:100vh}
+
+/* SIDEBAR */
+.sb{background:var(--sf);border-right:1px solid var(--bd);padding:24px;overflow-y:auto;height:100vh;position:sticky;top:0}
+.logo{font-weight:900;font-size:20px;letter-spacing:-.5px;margin-bottom:2px}.logo span{color:var(--ac)}
+.logo-sub{font-size:11px;color:var(--tx2);margin-bottom:24px;letter-spacing:.5px;text-transform:uppercase}
+.sec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--tx2);margin:20px 0 10px}
+.sec:first-of-type{margin-top:0}
+label{display:block;font-size:12px;color:var(--tx2);margin-bottom:5px;font-weight:500}
+input[type=text],textarea,select{width:100%;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;color:var(--tx);font-family:'Inter',sans-serif;font-size:13px;outline:none;margin-bottom:10px;transition:border .2s}
+input:focus,textarea:focus,select:focus{border-color:var(--ac)}
+textarea{resize:vertical;min-height:56px;line-height:1.5}
+
+/* TEMPLATE SELECTOR */
+.tmpl-row{display:flex;gap:8px;margin-bottom:12px}
+.tmpl-btn{flex:1;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--sf2);color:var(--tx2);cursor:pointer;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;transition:all .2s;text-align:center}
+.tmpl-btn:hover{border-color:#444}.tmpl-btn.on{background:var(--ac);color:#000;border-color:var(--ac)}
+
+/* HOOK TYPE */
+.hook-row{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.hook-btn{padding:7px 14px;border-radius:20px;border:1px solid var(--bd);background:transparent;color:var(--tx2);cursor:pointer;font-size:11px;font-weight:600;font-family:'Inter',sans-serif;transition:all .2s}
+.hook-btn:hover{border-color:#444}.hook-btn.on{background:#333;color:var(--tx);border-color:#555}
+
+/* SLIDE COUNT */
+.cnt-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.cnt-row button{width:32px;height:32px;border-radius:6px;border:1px solid var(--bd);background:var(--sf2);color:var(--tx);cursor:pointer;font-size:16px;font-weight:700;font-family:'Inter',sans-serif}
+.cnt-row button:hover{border-color:#444}
+.cnt-row .cnt-num{font-size:18px;font-weight:700;min-width:24px;text-align:center}
+
+/* GENERATE BTN */
+.btn-gen{width:100%;padding:14px;border-radius:8px;border:none;background:var(--ac);color:#000;font-family:'Inter',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;margin-bottom:8px}
+.btn-gen:hover{opacity:.9}.btn-gen:disabled{opacity:.4;cursor:not-allowed}
+
+/* IMAGE UPLOAD */
+.img-up{width:100%;height:90px;border:2px dashed var(--bd);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;margin-bottom:10px;overflow:hidden;position:relative}
+.img-up:hover{border-color:var(--ac)}.img-up img{width:100%;height:100%;object-fit:cover}.img-up span{font-size:12px;color:var(--tx2)}.img-up input{display:none}
+
+/* TABS */
+.tab-bar{display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap}
+.tab{padding:6px 12px;border-radius:6px;border:1px solid var(--bd);background:transparent;color:var(--tx2);cursor:pointer;font-size:12px;font-family:'Inter',sans-serif;font-weight:500;transition:all .2s}
+.tab:hover{border-color:#444}.tab.on{background:var(--ac);color:#000;border-color:var(--ac);font-weight:700}
+
+/* COLORS */
+.clr-row{display:flex;gap:8px;margin-bottom:10px;align-items:center}
+.clr-row input[type=color]{width:34px;height:34px;border:1px solid var(--bd);border-radius:6px;background:none;cursor:pointer;padding:2px}
+.clr-row label{margin-bottom:0;flex:1}
+.pre-row{display:flex;gap:6px;margin-bottom:12px}
+.pre{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;transition:all .2s}
+.pre:hover{transform:scale(1.15)}.pre.on{border-color:#fff}
+
+/* ACTIONS */
+.btn-dl{width:100%;padding:12px;border-radius:8px;border:none;background:var(--ac);color:#000;font-family:'Inter',sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-top:6px;transition:all .2s}
+.btn-dl:hover{opacity:.9}
+.btn-dl2{width:100%;padding:12px;border-radius:8px;border:1px solid var(--bd);background:transparent;color:var(--tx);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;cursor:pointer;margin-top:6px;transition:all .2s}
+.btn-dl2:hover{border-color:#444}
+
+.slide-ctrls{display:flex;gap:8px;margin-bottom:12px}
+.btn-sm{padding:6px 12px;border-radius:6px;border:1px solid var(--bd);background:var(--sf2);color:var(--tx2);cursor:pointer;font-size:11px;font-family:'Inter',sans-serif;transition:all .2s}
+.btn-sm:hover{border-color:#444;color:var(--tx)}.btn-sm.danger:hover{border-color:#e53e3e;color:#e53e3e}
+
+/* PREVIEW */
+.pv{padding:32px;display:flex;flex-direction:column;align-items:center;overflow-y:auto}
+.pv-scroll{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+
+/* CAROUSEL SLIDES */
+.cs{width:1080px;height:1080px;border-radius:40px;overflow:hidden;position:relative;flex-shrink:0;transform:scale(.32);transform-origin:top left;margin-bottom:-734px;margin-right:-734px;cursor:pointer;transition:outline .15s}
+.cs.active{outline:3px solid var(--ac);outline-offset:4px}
+
+/* HOOK SLIDE */
+.s-hook{background-size:cover;background-position:center;display:flex;flex-direction:column;justify-content:space-between}
+.s-hook .ov{position:absolute;inset:0;z-index:1}
+.s-hook .bt{position:relative;z-index:2;padding:48px 60px 0;display:flex;justify-content:center}
+.s-hook .bt .tag{font-weight:800;font-size:28px;color:rgba(255,255,255,.9);letter-spacing:2px}
+.s-hook .hc{position:relative;z-index:2;padding:60px;display:flex;flex-direction:column;gap:20px}
+.s-hook .ht{font-weight:900;font-size:72px;line-height:1.05;color:#fff;letter-spacing:-2px}
+.s-hook .hs{font-weight:400;font-size:28px;line-height:1.4;color:rgba(255,255,255,.7);max-width:80%}
+.s-hook .sw{position:relative;z-index:2;padding:0 60px 48px;display:flex;justify-content:flex-end}
+.sw-pill{background:#fff;color:#000;padding:14px 32px;border-radius:100px;font-weight:700;font-size:22px;letter-spacing:1px}
+
+/* BODY SLIDE */
+.s-body{display:flex;flex-direction:column;padding:60px}
+.s-body .bt{display:flex;justify-content:space-between;align-items:center;margin-bottom:40px}
+.s-body .bt .tag{font-weight:800;font-size:24px;letter-spacing:2px}
+.s-body .sn{font-weight:600;font-size:22px;opacity:.5}
+.s-body .bc{flex:1;display:flex;flex-direction:column;justify-content:center;gap:28px}
+.s-body .be{font-weight:700;font-size:20px;text-transform:uppercase;letter-spacing:3px;opacity:.4}
+.s-body .btt{font-weight:900;font-size:58px;line-height:1.1;letter-spacing:-1.5px}
+.s-body .bdv{width:80px;height:4px;border-radius:2px;opacity:.3}
+.s-body .btx{font-weight:400;font-size:28px;line-height:1.6;opacity:.7;max-width:90%}
+
+/* CTA SLIDE */
+.s-cta{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px;text-align:center}
+.s-cta .tag{font-weight:800;font-size:28px;letter-spacing:2px;margin-bottom:60px}
+.s-cta .ct{font-weight:900;font-size:64px;line-height:1.1;letter-spacing:-2px;margin-bottom:24px}
+.s-cta .cs2{font-weight:400;font-size:28px;line-height:1.5;opacity:.6;margin-bottom:48px;max-width:80%}
+.s-cta .cb{display:inline-block;padding:20px 48px;border-radius:100px;font-weight:700;font-size:26px;letter-spacing:.5px}
+
+/* LOADING */
+.lo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+.lo.show{display:flex}
+.lo-t{font-size:16px;color:#fff;font-weight:600}
+.lo-b{width:200px;height:4px;background:#333;border-radius:2px;overflow:hidden}
+.lo-f{height:100%;background:var(--ac);border-radius:2px;transition:width .3s}
+
+.render-mode .cs{border-radius:0!important}
+
+@media(max-width:900px){.app{grid-template-columns:1fr}.sb{height:auto;position:relative}.cs{transform:scale(.25);margin-bottom:-810px;margin-right:-810px}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="sb">
+  <div class="logo">SMART<span>WAS</span>COOL</div>
+  <div class="logo-sub">Carousel Generator v2</div>
+
+  <!-- TEMPLATE -->
+  <div class="sec">Template</div>
+  <div class="tmpl-row">
+    <button class="tmpl-btn on" id="tEdu" onclick="setTemplate('educational')">Educational</button>
+    <button class="tmpl-btn" id="tNews" onclick="setTemplate('news')">News</button>
+  </div>
+
+  <!-- TOPIC -->
+  <div class="sec">Generate</div>
+  <label>Topik Carousel</label>
+  <input type="text" id="topicInput" placeholder="Misal: 5 AI tools gratis untuk content creator">
+  
+  <label>Konteks / Referensi (opsional)</label>
+  <textarea id="contextInput" rows="2" placeholder="Tambahkan konteks, data, atau sumber referensi..."></textarea>
+
+  <label>Hook Type</label>
+  <div class="hook-row">
+    <button class="hook-btn on" id="hFomo" onclick="setHook('deprivasi')">Deprivasi/FOMO</button>
+    <button class="hook-btn" id="hKontra" onclick="setHook('kontraintuitif')">Kontra-intuitif</button>
+    <button class="hook-btn" id="hAngka" onclick="setHook('angkafakta')">Angka/Fakta</button>
+  </div>
+
+  <label>Jumlah Slide</label>
+  <div class="cnt-row">
+    <button onclick="adjustCount(-1)">−</button>
+    <span class="cnt-num" id="cntNum">7</span>
+    <button onclick="adjustCount(1)">+</button>
+  </div>
+
+  <button class="btn-gen" id="genBtn" onclick="generate()">Generate Carousel</button>
+
+  <!-- SLIDE EDITOR -->
+  <div class="sec">Edit Slides</div>
+  
+  <label>Hero Image (Slide 1)</label>
+  <div class="img-up" id="imgUpload" onclick="document.getElementById('heroInput').click()">
+    <span>Klik untuk upload gambar</span>
+    <input type="file" id="heroInput" accept="image/*" onchange="handleImage(event)">
+  </div>
+
+  <div class="tab-bar" id="tabBar"></div>
+  <div class="slide-ctrls">
+    <button class="btn-sm" onclick="addSlide()">+ Tambah Slide</button>
+    <button class="btn-sm danger" id="rmBtn" onclick="removeSlide()">Hapus Slide</button>
+  </div>
+  <div id="editor"></div>
+
+  <!-- COLORS -->
+  <div class="sec">Warna</div>
+  <div class="pre-row" id="preRow"></div>
+  <div class="clr-row"><input type="color" id="cBg" value="#f5f0e8"><label>Background</label></div>
+  <div class="clr-row"><input type="color" id="cTx" value="#1a1a1a"><label>Text</label></div>
+  <div class="clr-row"><input type="color" id="cAc" value="#c8a55a"><label>Accent</label></div>
+
+  <!-- EXPORT -->
+  <div class="sec">Export</div>
+  <button class="btn-dl" onclick="downloadAll()">Download Semua (PNG)</button>
+  <button class="btn-dl2" onclick="downloadCurrent()">Download Slide Ini</button>
+</div>
+
+<div class="pv">
+  <div class="pv-scroll" id="pvScroll"></div>
+</div>
+</div>
+
+<div class="lo" id="loadOv">
+  <div class="lo-t" id="loadTx">Generating...</div>
+  <div class="lo-b"><div class="lo-f" id="loadFl"></div></div>
+</div>
+
+<script>
+const PRESETS=[
+  {n:'Warm',bg:'#f5f0e8',tx:'#1a1a1a',ac:'#c8a55a'},
+  {n:'Dark',bg:'#0D0F14',tx:'#f0f0f0',ac:'#F0B429'},
+  {n:'Ocean',bg:'#eef4f7',tx:'#1a2a3a',ac:'#2d7fb5'},
+  {n:'Midnight',bg:'#0f1623',tx:'#e8edf3',ac:'#5b8dee'},
+  {n:'Forest',bg:'#f0f3ed',tx:'#1a2418',ac:'#4a7c59'},
+  {n:'Coral',bg:'#fdf0ed',tx:'#2a1a18',ac:'#d4654a'},
+  {n:'Slate',bg:'#f0f0f2',tx:'#1a1a2e',ac:'#6c5ce7'},
+  {n:'Noir',bg:'#1a1a1a',tx:'#ffffff',ac:'#ffffff'}
+];
+
+let S={
+  active:0,preset:0,
+  template:'educational',
+  hookType:'deprivasi',
+  slideCount:7,
+  colors:{bg:'#f5f0e8',tx:'#1a1a1a',ac:'#c8a55a'},
+  heroImg:null,
+  slides:[
+    {type:'hook',title:'Cara Bikin Konten\nAI yang Gak\nKeliatan AI',subtitle:'Framework lengkap untuk creator'},
+    {type:'body',eyebrow:'Langkah Satu',title:'Tentukan Pesan\nUtama Dulu',text:'Sebelum buka AI tool apapun, tentuin dulu apa yang mau kamu sampaikan. Satu ide per carousel.'},
+    {type:'body',eyebrow:'Langkah Dua',title:'Gunakan AI\nUntuk Draft Awal',text:'Biarkan AI generate bahan mentahnya. Tugas kamu: edit, refine, dan tambahin perspektif unik kamu.'},
+    {type:'body',eyebrow:'Langkah Tiga',title:'Edit Sampai\nTerasa "Kamu"',text:'AI kasih kerangka, kamu kasih personality. Ubah pilihan kata, tambah contoh personal, buang yang generik.'},
+    {type:'body',eyebrow:'Langkah Empat',title:'Design Dengan\nKonsistensi',text:'Font sama, warna sama, layout sama. Audience harus bisa recognize konten kamu dari satu scroll.'},
+    {type:'body',eyebrow:'Langkah Lima',title:'Test dan\nIterasi Terus',text:'Post, lihat datanya, adjust. Carousel yang perform bukan yang pertama kali dibuat — tapi yang sudah di-iterate.'},
+    {type:'cta',title:'Follow Untuk\nTips Lainnya',subtitle:'Carousel baru setiap minggu',buttonText:'Follow @smartwascool'}
+  ]
+};
+
+// TEMPLATE
+function setTemplate(t){
+  S.template=t;
+  document.getElementById('tEdu').classList.toggle('on',t==='educational');
+  document.getElementById('tNews').classList.toggle('on',t==='news');
+}
+
+// HOOK TYPE
+function setHook(h){
+  S.hookType=h;
+  document.getElementById('hFomo').classList.toggle('on',h==='deprivasi');
+  document.getElementById('hKontra').classList.toggle('on',h==='kontraintuitif');
+  document.getElementById('hAngka').classList.toggle('on',h==='angkafakta');
+}
+
+// SLIDE COUNT
+function adjustCount(d){
+  S.slideCount=Math.max(3,Math.min(12,S.slideCount+d));
+  document.getElementById('cntNum').textContent=S.slideCount;
+}
+
+// GENERATE
+async function generate(){
+  const topic=document.getElementById('topicInput').value.trim();
+  if(!topic){alert('Masukkan topik dulu!');return;}
+  const btn=document.getElementById('genBtn');
+  btn.disabled=true;btn.textContent='Generating...';
+  try{
+    const res=await fetch('/api/generate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        topic,
+        template:S.template,
+        hookType:S.hookType,
+        context:document.getElementById('contextInput').value.trim(),
+        slideCount:S.slideCount
+      })
+    });
+    if(!res.ok)throw new Error('API error '+res.status);
+    const data=await res.json();
+    if(data.slides){
+      S.slides=data.slides;
+      S.active=0;
+      renderAll();
+    }
+  }catch(e){
+    alert('Error: '+e.message);
+  }finally{
+    btn.disabled=false;btn.textContent='Generate Carousel';
+  }
+}
+
+// IMAGE
+function handleImage(e){
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    S.heroImg=ev.target.result;
+    const up=document.getElementById('imgUpload');
+    up.innerHTML=`<img src="${S.heroImg}" alt="hero"><input type="file" id="heroInput" accept="image/*" onchange="handleImage(event)">`;
+    renderPreview();
+  };
+  r.readAsDataURL(f);
+}
+
+// PRESETS
+function renderPresets(){
+  document.getElementById('preRow').innerHTML=PRESETS.map((p,i)=>
+    `<button class="pre ${i===S.preset?'on':''}" style="background:linear-gradient(135deg,${p.bg} 50%,${p.ac} 50%)" onclick="applyPreset(${i})" title="${p.n}"></button>`
+  ).join('');
+}
+function applyPreset(i){
+  S.preset=i;S.colors={bg:PRESETS[i].bg,tx:PRESETS[i].tx,ac:PRESETS[i].ac};
+  document.getElementById('cBg').value=S.colors.bg;
+  document.getElementById('cTx').value=S.colors.tx;
+  document.getElementById('cAc').value=S.colors.ac;
+  renderPresets();renderPreview();
+}
+['cBg','cTx','cAc'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',e=>{
+    const k=id==='cBg'?'bg':id==='cTx'?'tx':'ac';
+    S.colors[k]=e.target.value;S.preset=-1;renderPresets();renderPreview();
+  });
+});
+
+// TABS
+function renderTabs(){
+  document.getElementById('tabBar').innerHTML=S.slides.map((s,i)=>{
+    const l=s.type==='hook'?'Hook':s.type==='cta'?'CTA':`${i}`;
+    return `<button class="tab ${i===S.active?'on':''}" onclick="selectSlide(${i})">${l}</button>`;
+  }).join('');
+  document.getElementById('rmBtn').style.display=S.slides.length<=2?'none':'block';
+}
+function selectSlide(i){S.active=i;renderTabs();renderEditor();renderPreview();}
+
+function addSlide(){
+  const ci=S.slides.findIndex(s=>s.type==='cta');
+  const bn=S.slides.filter(s=>s.type==='body').length+1;
+  const ns={type:'body',eyebrow:`Poin ${bn}`,title:'Judul Slide\nBaru',text:'Tambahkan penjelasan di sini.'};
+  if(ci>=0)S.slides.splice(ci,0,ns);else S.slides.push(ns);
+  S.active=ci>=0?ci:S.slides.length-1;renderAll();
+}
+function removeSlide(){
+  if(S.slides.length<=2)return;
+  const s=S.slides[S.active];
+  if(s.type==='hook'&&S.slides.filter(x=>x.type==='hook').length<=1)return;
+  S.slides.splice(S.active,1);
+  S.active=Math.min(S.active,S.slides.length-1);renderAll();
+}
+
+// EDITOR
+function renderEditor(){
+  const s=S.slides[S.active],ed=document.getElementById('editor');
+  if(s.type==='hook'){
+    ed.innerHTML=`
+      <label>Hook Title</label>
+      <textarea rows="3" oninput="upd('title',this.value)">${s.title||''}</textarea>
+      <label>Subtitle</label>
+      <input type="text" value="${s.subtitle||''}" oninput="upd('subtitle',this.value)">`;
+  }else if(s.type==='body'){
+    ed.innerHTML=`
+      <label>Eyebrow (label kecil)</label>
+      <input type="text" value="${s.eyebrow||''}" oninput="upd('eyebrow',this.value)">
+      <label>Title</label>
+      <textarea rows="3" oninput="upd('title',this.value)">${s.title||''}</textarea>
+      <label>Body Text</label>
+      <textarea rows="3" oninput="upd('text',this.value)">${s.text||''}</textarea>`;
+  }else if(s.type==='cta'){
+    ed.innerHTML=`
+      <label>CTA Title</label>
+      <textarea rows="2" oninput="upd('title',this.value)">${s.title||''}</textarea>
+      <label>Subtitle</label>
+      <input type="text" value="${s.subtitle||''}" oninput="upd('subtitle',this.value)">
+      <label>Button Text</label>
+      <input type="text" value="${s.buttonText||''}" oninput="upd('buttonText',this.value)">`;
+  }
+}
+function upd(k,v){S.slides[S.active][k]=v;renderPreview();}
+
+// PREVIEW
+function renderPreview(){
+  const c=document.getElementById('pvScroll');
+  const{bg,tx,ac}=S.colors;
+  const dk=isDark(bg);
+  const br=dk?'rgba(255,255,255,.9)':'rgba(0,0,0,.85)';
+  const mt=dk?'rgba(255,255,255,.4)':'rgba(0,0,0,.35)';
+  let bi=0;
+  c.innerHTML=S.slides.map((s,i)=>{
+    const act=i===S.active?'active':'';
+    if(s.type==='hook'){
+      const img=S.heroImg||`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080"><rect fill="#333" width="1080" height="1080"/><text fill="#666" x="540" y="540" text-anchor="middle" font-size="36" font-family="sans-serif">Upload Image</text></svg>')}`;
+      return `<div class="cs s-hook ${act}" data-i="${i}" style="background-image:url('${img}')" onclick="selectSlide(${i})">
+        <div class="ov" style="background:linear-gradient(180deg,rgba(0,0,0,.3) 0%,rgba(0,0,0,.7) 100%)"></div>
+        <div class="bt"><span class="tag">SWC</span></div>
+        <div class="hc"><div class="ht">${fmt(s.title)}</div>${s.subtitle?`<div class="hs">${s.subtitle}</div>`:''}</div>
+        <div class="sw"><span class="sw-pill">SWIPE →</span></div>
+      </div>`;
+    }
+    if(s.type==='body'){
+      bi++;const n=String(bi).padStart(2,'0');
+      return `<div class="cs s-body ${act}" data-i="${i}" style="background:${bg};color:${tx}" onclick="selectSlide(${i})">
+        <div class="bt"><span class="tag" style="color:${br}">SWC</span><span class="sn" style="color:${mt}">// ${n}</span></div>
+        <div class="bc">
+          ${s.eyebrow?`<div class="be" style="color:${mt}">${s.eyebrow}</div>`:''}
+          <div class="btt" style="color:${tx}">${fmt(s.title)}</div>
+          <div class="bdv" style="background:${ac}"></div>
+          ${s.text?`<div class="btx" style="color:${tx}">${s.text}</div>`:''}
+        </div>
+      </div>`;
+    }
+    if(s.type==='cta'){
+      return `<div class="cs s-cta ${act}" data-i="${i}" style="background:${bg};color:${tx}" onclick="selectSlide(${i})">
+        <span class="tag" style="color:${br}">SWC</span>
+        <div class="ct" style="color:${tx}">${fmt(s.title)}</div>
+        ${s.subtitle?`<div class="cs2" style="color:${tx}">${s.subtitle}</div>`:''}
+        ${s.buttonText?`<div class="cb" style="background:${ac};color:${isDark(ac)?'#fff':'#000'}">${s.buttonText}</div>`:''}
+      </div>`;
+    }
+  }).join('');
+}
+
+function fmt(t){return(t||'').replace(/\n/g,'<br>');}
+function isDark(h){const c=h.replace('#','');const r=parseInt(c.substr(0,2),16),g=parseInt(c.substr(2,2),16),b=parseInt(c.substr(4,2),16);return(r*299+g*587+b*114)/1000<128;}
+
+// DOWNLOAD
+async function downloadAll(){
+  const ov=document.getElementById('loadOv'),lt=document.getElementById('loadTx'),lf=document.getElementById('loadFl');
+  ov.classList.add('show');
+  const zip=new JSZip();
+  for(let i=0;i<S.slides.length;i++){
+    lt.textContent=`Generating slide ${i+1} / ${S.slides.length}...`;
+    lf.style.width=`${((i+1)/S.slides.length)*100}%`;
+    const cv=await renderCanvas(i);
+    const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+    zip.file(`slide_${String(i+1).padStart(2,'0')}.png`,blob);
+  }
+  lt.textContent='Zipping...';
+  const zb=await zip.generateAsync({type:'blob'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(zb);a.download='swc-carousel.zip';a.click();URL.revokeObjectURL(a.href);
+  ov.classList.remove('show');
+}
+async function downloadCurrent(){
+  const ov=document.getElementById('loadOv'),lt=document.getElementById('loadTx'),lf=document.getElementById('loadFl');
+  ov.classList.add('show');lt.textContent='Generating...';lf.style.width='50%';
+  const cv=await renderCanvas(S.active);
+  const a=document.createElement('a');a.href=cv.toDataURL('image/png');a.download=`slide_${S.active+1}.png`;a.click();
+  ov.classList.remove('show');
+}
+async function renderCanvas(idx){
+  const off=document.createElement('div');
+  off.style.cssText='position:fixed;left:-9999px;top:0';
+  off.classList.add('render-mode');
+  document.body.appendChild(off);
+  const slides=document.querySelectorAll('.cs');
+  const cl=slides[idx].cloneNode(true);
+  cl.style.cssText='transform:none;margin:0;border-radius:0;outline:none;width:1080px;height:1080px';
+  cl.classList.remove('active');
+  off.appendChild(cl);
+  const cv=await html2canvas(cl,{width:1080,height:1080,scale:3,useCORS:true,allowTaint:true,backgroundColor:null});
+  document.body.removeChild(off);
+  return cv;
+}
+
+// INIT
+function renderAll(){renderPresets();renderTabs();renderEditor();renderPreview();}
+renderAll();
+</script>
+</body>
+</html>
